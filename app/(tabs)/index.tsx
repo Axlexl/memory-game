@@ -1,98 +1,358 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+type CardType = {
+  id: number;
+  value: number;
+  flipped: boolean;
+  matched: boolean;
+  seen: boolean;
+};
+
+const generateCards = (): CardType[] => {
+  const numbers = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  return [...numbers, ...numbers]
+    .sort(() => Math.random() - 0.5)
+    .map((num, index) => ({
+      id: index,
+      value: num,
+      flipped: false,
+      matched: false,
+      seen: false,
+    }));
+};
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [cards, setCards] = useState<CardType[]>([]);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [disabled, setDisabled] = useState(false);
+  const [score, setScore] = useState(0);
+  const [moves, setMoves] = useState(0);
+  const [won, setWon] = useState(false);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  useEffect(() => {
+    startGame();
+  }, []);
+
+  const startGame = () => {
+    setCards(generateCards());
+    setSelected([]);
+    setDisabled(false);
+    setScore(0);
+    setMoves(0);
+    setWon(false);
+  };
+
+  const handleCardPress = (index: number) => {
+    if (disabled) return;
+
+    const updatedCards = [...cards];
+    const card = updatedCards[index];
+
+    if (card.flipped || card.matched) return;
+
+    if (card.seen) {
+      setScore((prev) => prev - 1);
+    }
+
+    card.flipped = true;
+    card.seen = true;
+
+    const updatedSelected = [...selected, index];
+
+    setCards(updatedCards);
+    setSelected(updatedSelected);
+
+    if (updatedSelected.length === 2) {
+      setDisabled(true);
+      setMoves((prev) => prev + 1);
+
+      const [first, second] = updatedSelected;
+
+      if (
+        updatedCards[first].value ===
+        updatedCards[second].value
+      ) {
+        updatedCards[first].matched = true;
+        updatedCards[second].matched = true;
+
+        setTimeout(() => {
+          setCards([...updatedCards]);
+          setSelected([]);
+          setDisabled(false);
+
+          setScore((prev) => prev + 20);
+
+          const completed = updatedCards.every(
+            (card) => card.matched
+          );
+
+          if (completed) {
+            setWon(true);
+          }
+        }, 500);
+      } else {
+        setTimeout(() => {
+          updatedCards[first].flipped = false;
+          updatedCards[second].flipped = false;
+
+          setCards([...updatedCards]);
+          setSelected([]);
+          setDisabled(false);
+        }, 1000);
+      }
+    }
+  };
+
+  const getColor = (value: number) => {
+    const colors = [
+      '#ff6b6b',
+      '#ffd93d',
+      '#6bcB77',
+      '#4d96ff',
+      '#b983ff',
+      '#ff8fab',
+      '#00c2a8',
+      '#ff9f1c',
+    ];
+
+    return colors[value - 1];
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.title}>
+          MEMORY MATCH
+        </Text>
+
+        <View style={styles.statsRow}>
+          <View style={styles.statBox}>
+            <Text style={styles.statLabel}>
+              Score
+            </Text>
+
+            <Text style={styles.statValue}>
+              {score}
+            </Text>
+          </View>
+
+          <View style={styles.statBox}>
+            <Text style={styles.statLabel}>
+              Moves
+            </Text>
+
+            <Text style={styles.statValue}>
+              {moves}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.grid}>
+          {cards.map((card, index) => (
+            <TouchableOpacity
+              key={card.id}
+              activeOpacity={0.9}
+              disabled={disabled}
+              onPress={() =>
+                handleCardPress(index)
+              }
+              style={[
+                styles.card,
+
+                card.flipped && styles.flippedCard,
+
+                card.matched &&
+                  styles.matchedCard,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.cardText,
+                  {
+                    color:
+                      card.flipped ||
+                      card.matched
+                        ? getColor(card.value)
+                        : '#94a3b8',
+                  },
+                ]}
+              >
+                {card.flipped ||
+                card.matched
+                  ? card.value
+                  : '?'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {won && (
+          <View style={styles.winBox}>
+            <Text style={styles.winTitle}>
+              YOU WON!
+            </Text>
+
+            <Text style={styles.winText}>
+              Perfect memory skills 🎉
+            </Text>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={startGame}
+        >
+          <Text style={styles.buttonText}>
+            PLAY AGAIN
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+
+  scroll: {
     alignItems: 'center',
-    gap: 8,
+    paddingTop: 45,
+    paddingBottom: 40,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+
+  title: {
+    fontSize: 32,
+    fontWeight: '900',
+    color: '#0f172a',
+    letterSpacing: 2,
+    marginBottom: 28,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+
+  statsRow: {
+    flexDirection: 'row',
+    width: '90%',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+
+  statBox: {
+    width: '47%',
+    backgroundColor: '#ffffff',
+    paddingVertical: 18,
+    borderRadius: 24,
+    alignItems: 'center',
+
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+
+  statLabel: {
+    fontSize: 14,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+
+  statValue: {
+    marginTop: 6,
+    fontSize: 30,
+    fontWeight: '900',
+    color: '#2563eb',
+  },
+
+  grid: {
+    width: '90%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+
+  card: {
+    width: '22%',
+    aspectRatio: 1,
+    borderRadius: 24,
+    backgroundColor: '#e2e8f0',
+    marginBottom: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  flippedCard: {
+    backgroundColor: '#ffffff',
+
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+
+  matchedCard: {
+    backgroundColor: '#dcfce7',
+  },
+
+  cardText: {
+    fontSize: 36,
+    fontWeight: '900',
+  },
+
+  winBox: {
+    width: '90%',
+    backgroundColor: '#2563eb',
+    padding: 22,
+    borderRadius: 24,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+
+  winTitle: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#fff',
+  },
+
+  winText: {
+    marginTop: 8,
+    fontSize: 16,
+    color: '#dbeafe',
+  },
+
+  button: {
+    width: '90%',
+    backgroundColor: '#0f172a',
+    paddingVertical: 18,
+    borderRadius: 24,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+
+  buttonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
 });
